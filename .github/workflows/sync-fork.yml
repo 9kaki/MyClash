@@ -37,6 +37,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          echo '### 到达 Merge upstream' >> "$GITHUB_STEP_SUMMARY"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote add upstream https://github.com/AIsouler/MyClash.git
@@ -53,12 +54,15 @@ jobs:
           fi
 
       - name: Reapply customizations
-        run: node .github/scripts/apply-customizations.mjs
+        run: |
+          echo '### 到达 Reapply customizations' >> "$GITHUB_STEP_SUMMARY"
+          node .github/scripts/apply-customizations.mjs
 
       - name: Validate
         shell: bash
         run: |
           set -uo pipefail
+          echo '### 到达 Validate' >> "$GITHUB_STEP_SUMMARY"
           fail() {
             {
               echo "## 校验失败：$1"
@@ -105,6 +109,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          echo '### 到达 Commit customizations and push' >> "$GITHUB_STEP_SUMMARY"
           git add Script/mihomoScript.js Config/mihomoConfig.yaml Script/concordScript.js Config/concordConfig.yaml
           if ! git diff --cached --quiet; then
             git commit -m "chore: sync with upstream and reapply customizations"
@@ -116,12 +121,19 @@ jobs:
           fi
 
           for attempt in 1 2 3; do
-            if git push origin HEAD:main; then
+            if git push origin HEAD:main > /tmp/push.log 2>&1; then
+              cat /tmp/push.log
               exit 0
             fi
+            cat /tmp/push.log
 
             if [ "$attempt" -eq 3 ]; then
-              echo 'Push failed after 3 attempts.'
+              {
+                echo '### 推送失败（已重试 3 次）'
+                echo '```'
+                tail -n 20 /tmp/push.log
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
               exit 1
             fi
 
@@ -155,6 +167,26 @@ jobs:
             fi
           done
 
+
+      - name: Diagnose on failure
+        if: ${{ failure() }}
+        shell: bash
+        continue-on-error: true
+        run: |
+          {
+            echo '### 失败现场'
+            echo '```'
+            echo "HEAD: $(git rev-parse --short HEAD)"
+            echo "origin/main: $(git rev-parse --short origin/main 2>/dev/null || echo missing)"
+            echo "core.autocrlf: $(git config --get core.autocrlf || echo unset)"
+            echo
+            echo '--- git status ---'
+            git status --short | head -n 20
+            echo
+            echo '--- git log ---'
+            git log --oneline -n 3
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create issue on failure
         if: ${{ failure() }}
