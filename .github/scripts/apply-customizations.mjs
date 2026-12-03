@@ -23,6 +23,21 @@ function writeIfChanged(relativePath, content) {
   return false;
 }
 
+function detectEol(text) {
+  return text.includes('\r\n') ? '\r\n' : '\n';
+}
+
+// 统一按 LF 处理，写回时恢复原文件的行尾，避免上游改用 CRLF 后硬编码的 \n 匹配失效
+function applyPatch(relativePath, patch, options) {
+  const original = read(relativePath);
+  const eol = detectEol(original);
+  const patched = patch(original.replace(/\r\n/g, '\n'), options);
+  return writeIfChanged(
+    relativePath,
+    eol === '\n' ? patched : patched.replace(/\n/g, '\r\n'),
+  );
+}
+
 const disabledProxyGroups = new Set([
   'GitHub',
   'Apple',
@@ -266,14 +281,8 @@ const targets = [
 
 let changed = false;
 for (const target of targets) {
-  const scriptChanged = writeIfChanged(
-    target.scriptPath,
-    patchScript(read(target.scriptPath), target),
-  );
-  const configChanged = writeIfChanged(
-    target.configPath,
-    patchConfig(read(target.configPath), target),
-  );
+  const scriptChanged = applyPatch(target.scriptPath, patchScript, target);
+  const configChanged = applyPatch(target.configPath, patchConfig, target);
   changed = scriptChanged || configChanged || changed;
 }
 
