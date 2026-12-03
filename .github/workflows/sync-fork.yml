@@ -56,6 +56,18 @@ jobs:
             exit 1
           fi
 
+          # 上游的 CI 配置不并入本仓库：
+          # 1) 会覆盖我们自己的同步/格式化工作流
+          # 2) GITHUB_TOKEN 不允许推送 workflow 文件变更，push 会被拒绝
+          added=$(git diff --name-only --diff-filter=A HEAD^1 HEAD -- .github || true)
+          if [ -n "$added" ]; then
+            printf '%s\n' "$added" | while IFS= read -r file; do git rm -f -- "$file"; done
+          fi
+          git checkout HEAD^1 -- .github 2>/dev/null || true
+          if ! git diff --cached --quiet; then
+            git commit --amend --no-edit
+          fi
+
       - name: Reapply customizations
         run: |
           echo 'Reapply customizations' > /tmp/laststep.txt
@@ -219,6 +231,7 @@ jobs:
             };
 
             const lastStep = readOr('/tmp/laststep.txt', '未执行到任何业务步骤（Checkout 或 Setup Node 阶段失败）');
+            const pushLog = readOr('/tmp/push.log', '');
             const detail = [
               '上游同步工作流执行失败。',
               '',
@@ -231,10 +244,10 @@ jobs:
               '```',
               `HEAD: ${sh('git rev-parse --short HEAD')}`,
               `origin/main: ${sh('git rev-parse --short origin/main')}`,
-              `core.autocrlf: ${sh('git config --get core.autocrlf')}`,
               '',
               sh('git status --short | head -n 20'),
-              '```'
+              '```',
+              pushLog ? ['', '推送输出：', '```', pushLog.split('\n').slice(-15).join('\n'), '```'].join('\n') : ''
             ].join('\n');
 
             const issues = await github.paginate(
