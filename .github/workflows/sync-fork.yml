@@ -32,12 +32,15 @@ jobs:
         uses: actions/setup-node@v6
         with:
           node-version: '24'
+          # 上游 package.json 声明了 packageManager: pnpm，默认的自动缓存探测
+          # 会尝试执行 pnpm store path，runner 上没有 pnpm 时会直接失败
+          package-manager-cache: false
 
       - name: Merge upstream
         shell: bash
         run: |
           set -euo pipefail
-          echo '### 到达 Merge upstream' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Merge upstream' > /tmp/laststep.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote add upstream https://github.com/AIsouler/MyClash.git
@@ -55,14 +58,14 @@ jobs:
 
       - name: Reapply customizations
         run: |
-          echo '### 到达 Reapply customizations' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Reapply customizations' > /tmp/laststep.txt
           node .github/scripts/apply-customizations.mjs
 
       - name: Validate
         shell: bash
         run: |
           set -uo pipefail
-          echo '### 到达 Validate' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Validate' > /tmp/laststep.txt
           fail() {
             {
               echo "## 校验失败：$1"
@@ -109,7 +112,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          echo '### 到达 Commit customizations and push' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Commit customizations and push' > /tmp/laststep.txt
           git add Script/mihomoScript.js Config/mihomoConfig.yaml Script/concordScript.js Config/concordConfig.yaml
           if ! git diff --cached --quiet; then
             git commit -m "chore: sync with upstream and reapply customizations"
@@ -195,39 +198,60 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
+            const fs = require('fs');
+            const { execSync } = require('child_process');
             const title = '上游同步失败';
             const { owner, repo } = context.repo;
             const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
+            const readOr = (file, fallback) => {
+              try {
+                return fs.readFileSync(file, 'utf8').trim();
+              } catch {
+                return fallback;
+              }
+            };
+            const sh = (cmd) => {
+              try {
+                return execSync(cmd, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+              } catch (error) {
+                return 'ERROR: ' + (error.message || '');
+              }
+            };
+
+            const lastStep = readOr('/tmp/laststep.txt', '未执行到任何业务步骤（Checkout 或 Setup Node 阶段失败）');
+            const detail = [
+              '上游同步工作流执行失败。',
+              '',
+              `工作流：${context.workflow}`,
+              `运行记录：${runUrl}`,
+              `提交：${context.sha}`,
+              '',
+              `最后到达步骤：${lastStep}`,
+              '',
+              '```',
+              `HEAD: ${sh('git rev-parse --short HEAD')}`,
+              `origin/main: ${sh('git rev-parse --short origin/main')}`,
+              `core.autocrlf: ${sh('git config --get core.autocrlf')}`,
+              '',
+              sh('git status --short | head -n 20'),
+              '```'
+            ].join('\n');
 
             const issues = await github.paginate(
               github.rest.issues.listForRepo,
-              {
-                owner,
-                repo,
-                state: 'open',
-                per_page: 100
-              }
+              { owner, repo, state: 'open', per_page: 100 }
             );
+            const existing = issues.find(issue => issue.title === title);
 
-            const exists = issues.some(issue => issue.title === title);
-
-            if (!exists) {
-              await github.rest.issues.create({
+            if (existing) {
+              await github.rest.issues.createComment({
                 owner,
                 repo,
-                title,
-                body: [
-                  '上游同步工作流执行失败。',
-                  '',
-                  `工作流：${context.workflow}`,
-                  `运行记录：${runUrl}`,
-                  `提交：${context.sha}`,
-                  '',
-                  '请打开运行记录查看具体错误。'
-                ].join('\n')
+                issue_number: existing.number,
+                body: detail
               });
             } else {
-              core.info('已有未关闭的同步失败 Issue，不重复创建。');
+              await github.rest.issues.create({ owner, repo, title, body: detail });
             }
 
       - name: Close sync failure issue on success
