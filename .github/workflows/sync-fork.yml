@@ -58,20 +58,47 @@ jobs:
       - name: Validate
         shell: bash
         run: |
-          set -euo pipefail
-          node --check Script/mihomoScript.js
-          node --check Script/Script.js
-          node --check Script/concordScript.js
-          node --check .github/scripts/apply-customizations.mjs
-          node Test/run-tests.js --node
-          if git grep -n -F '\n' -- Config; then
-            echo 'Literal \\n found in Config files.'
+          set -uo pipefail
+          fail() {
+            {
+              echo "## 校验失败：$1"
+              echo
+              echo '```'
+              printf '%s\n' "$2" | tail -n 30
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
             exit 1
+          }
+          run() {
+            local desc="$1"
+            shift
+            local out
+            if out=$("$@" 2>&1); then
+              printf '%s\n' "$out"
+            else
+              printf '%s\n' "$out"
+              fail "$desc" "$out"
+            fi
+          }
+          run 'node --check Script/mihomoScript.js' node --check Script/mihomoScript.js
+          run 'node --check Script/Script.js' node --check Script/Script.js
+          run 'node --check Script/concordScript.js' node --check Script/concordScript.js
+          run 'node --check apply-customizations.mjs' node --check .github/scripts/apply-customizations.mjs
+          run 'Test/run-tests.js --node' node Test/run-tests.js --node
+
+          if hits=$(git grep -n -F '\n' -- Config); then
+            printf '%s\n' "$hits"
+            fail 'Config 中出现字面 \n' "$hits"
           fi
-          git diff --check
-          if git grep -n -E '^[[:space:]]*(<<<<<<<|=======|>>>>>>>)($|[[:space:]])' -- ':!*.md'; then
-            echo 'Conflict markers remain in the working tree.'
-            exit 1
+
+          if ! out=$(git -c core.whitespace=cr-at-eol diff --check 2>&1); then
+            printf '%s\n' "$out"
+            fail 'git diff --check 报错（空白或冲突临时遗留）' "$out"
+          fi
+
+          if hits=$(git grep -n -E '^[[:space:]]*(<<<<<<<|=======|>>>>>>>)($|[[:space:]])' -- ':!*.md'); then
+            printf '%s\n' "$hits"
+            fail '存在冲突标记' "$hits"
           fi
 
       - name: Commit customizations and push
@@ -116,7 +143,7 @@ jobs:
               echo 'Literal \\n found in Config files.'
               exit 1
             fi
-            git diff --check
+            git -c core.whitespace=cr-at-eol diff --check
             if git grep -n -E '^[[:space:]]*(<<<<<<<|=======|>>>>>>>)($|[[:space:]])' -- ':!*.md'; then
               echo 'Conflict markers remain in the working tree.'
               exit 1
