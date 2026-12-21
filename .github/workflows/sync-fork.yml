@@ -232,6 +232,7 @@ jobs:
 
             const lastStep = readOr('/tmp/laststep.txt', '未执行到任何业务步骤（Checkout 或 Setup Node 阶段失败）');
             const pushLog = readOr('/tmp/push.log', '');
+            const summary = readOr(process.env.GITHUB_STEP_SUMMARY, '');
             const detail = [
               '上游同步工作流执行失败。',
               '',
@@ -247,7 +248,8 @@ jobs:
               '',
               sh('git status --short | head -n 20'),
               '```',
-              pushLog ? ['', '推送输出：', '```', pushLog.split('\n').slice(-15).join('\n'), '```'].join('\n') : ''
+              pushLog ? ['', '推送输出：', '```', pushLog.split('\n').slice(-15).join('\n'), '```'].join('\n') : '',
+              summary ? ['', '步骤摘要：', summary].join('\n') : ''
             ].join('\n');
 
             const issues = await github.paginate(
