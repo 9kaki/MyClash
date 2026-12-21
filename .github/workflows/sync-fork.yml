@@ -99,9 +99,9 @@ jobs:
               fail "$desc" "$out"
             fi
           }
-          run 'node --check Script/mihomoScript.js' node --check Script/mihomoScript.js
-          run 'node --check Script/Script.js' node --check Script/Script.js
-          run 'node --check Script/concordScript.js' node --check Script/concordScript.js
+          for file in Script/*.js; do
+            run "node --check $file" node --check "$file"
+          done
           run 'node --check apply-customizations.mjs' node --check .github/scripts/apply-customizations.mjs
           run 'Test/run-tests.js --node' node Test/run-tests.js --node
 
@@ -161,9 +161,9 @@ jobs:
             fi
 
             node .github/scripts/apply-customizations.mjs
-            node --check Script/mihomoScript.js
-            node --check Script/Script.js
-            node --check Script/concordScript.js
+            for file in Script/*.js; do
+              node --check "$file"
+            done
             node --check .github/scripts/apply-customizations.mjs
             node Test/run-tests.js --node
             if git grep -n -F '\n' -- Config; then
