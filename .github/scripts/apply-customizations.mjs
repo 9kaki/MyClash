@@ -124,7 +124,7 @@ function scriptEmbyProviders(pathInBundle) {
     .map(({ name, source }) => {
       const lines = [
         `      ${name}: {`,
-        '        ...ruleProviderCommonDomain,',
+        '        ...domainRuleProviderBase,',
         `        url: 'https://raw.githubusercontent.com/9kaki/emby-rules/main/rules/${source}.mrs',`,
         `        path: './ruleset/${name}.mrs',`,
       ];
