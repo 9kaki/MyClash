@@ -34,7 +34,7 @@ const ruleOptionsEnable = {
   Steam: true, // Steam游戏平台
   TikTok: true, // TikTok视频平台
   Twitter: true, // Twitter社交平台
-  Reddit: true, // Reddit论坛
+  Reddit: false, // Reddit论坛
   Meta: true, // Meta服务
   Line: false, // Line通讯软件
   Netflix: false, // Netflix视频平台
