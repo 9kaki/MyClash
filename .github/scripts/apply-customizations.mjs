@@ -39,7 +39,6 @@ function applyPatch(relativePath, patch, options) {
 }
 
 const disabledProxyGroups = new Set([
-  'GitHub',
   'Apple',
   'Line',
   'Netflix',
@@ -51,7 +50,6 @@ const disabledProxyGroups = new Set([
 ]);
 
 const disabledProxyRules = new Map([
-  ['github', 'GitHub'],
   ['apple', 'Apple'],
   ['apple_ip', 'Apple'],
   ['line', 'Line'],
@@ -172,7 +170,7 @@ function patchScript(text, { scriptPath, pathInBundle }) {
     PayPal: 'false',
     Patreon: 'false',
     EHentai: 'false',
-    GitHub: 'false',
+    GitHub: 'true',
     Crypto: 'false',
     Reddit: 'false',
   };

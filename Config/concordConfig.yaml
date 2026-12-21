@@ -511,10 +511,10 @@ proxy-groups:
     default-selected: '美国'
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/OpenAI.svg'
 
-  #   - name: 'GitHub'
-  #     <<: [*group_common_select, *proxies_default]
-  #     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/GitHub.svg'
-  #
+  - name: 'GitHub'
+    <<: [*group_common_select, *proxies_default]
+    icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/GitHub.svg'
+
   - name: 'Microsoft'
     <<: [*group_common_select, *proxies_direct]
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Microsoft.svg'
@@ -723,7 +723,7 @@ rules:
   - DOMAIN,cdn.usefathom.com,AI
   - DOMAIN-SUFFIX,intercom.io,AI
   - DOMAIN-SUFFIX,intercomcdn.com,AI
-  #   - RULE-SET,github,GitHub
+  - RULE-SET,github,GitHub
   - RULE-SET,microsoft,Microsoft
   #   - RULE-SET,apple,Apple
   - RULE-SET,telegram,Telegram
