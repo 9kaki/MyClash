@@ -701,13 +701,13 @@ const serviceConfigs = [
     direct: true,
     providers: {
       emby_direct: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: 'https://raw.githubusercontent.com/9kaki/emby-rules/main/rules/emby-direct.mrs',
         path: './ruleset/emby_direct.mrs',
         'path-in-bundle': 'geo/geosite/category-emby.mrs',
       },
       emby_proxy: {
-        ...ruleProviderCommonDomain,
+        ...domainRuleProviderBase,
         url: 'https://raw.githubusercontent.com/9kaki/emby-rules/main/rules/emby-proxy.mrs',
         path: './ruleset/emby_proxy.mrs',
         'path-in-bundle': 'geo/geosite/category-emby.mrs',
