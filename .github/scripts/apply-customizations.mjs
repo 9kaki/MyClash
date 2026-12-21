@@ -47,6 +47,7 @@ const disabledProxyGroups = new Set([
   'Crypto',
   'Patreon',
   'EHentai',
+  'Reddit',
 ]);
 
 const disabledProxyRules = new Map([
@@ -61,6 +62,7 @@ const disabledProxyRules = new Map([
   ['cryptocurrency', 'Crypto'],
   ['patreon', 'Patreon'],
   ['ehentai', 'EHentai'],
+  ['reddit', 'Reddit'],
 ]);
 
 function disableSelectedProxyGroups(text) {
@@ -172,6 +174,7 @@ function patchScript(text, { scriptPath, pathInBundle }) {
     EHentai: 'false',
     GitHub: 'false',
     Crypto: 'false',
+    Reddit: 'false',
   };
 
   for (const [key, value] of Object.entries(overrides)) {
