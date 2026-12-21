@@ -45,6 +45,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote add upstream https://github.com/AIsouler/MyClash.git
           git fetch upstream main
+          before_merge=$(git rev-parse HEAD)
           if ! git merge --no-edit -X theirs upstream/main; then
             git merge --abort || true
             {
@@ -54,6 +55,12 @@ jobs:
               echo 'No changes were pushed to main.'
             } >> "$GITHUB_STEP_SUMMARY"
             exit 1
+          fi
+
+          # 上游没有新提交时不要回退 .github，否则会把本次触发的改动一并撤掉
+          if [ "$(git rev-parse HEAD)" = "$before_merge" ]; then
+            echo 'Already up to date with upstream.'
+            exit 0
           fi
 
           # 上游的 CI 配置不并入本仓库：
