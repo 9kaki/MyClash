@@ -56,10 +56,29 @@ jobs:
 
           if git diff --cached --quiet; then
             echo "no changes to commit"
-          else
-            git commit -m "chore: auto format"
-            git push
+            exit 0
           fi
+
+          git commit -m "chore: auto format"
+
+          for attempt in 1 2 3; do
+            if git push; then
+              exit 0
+            fi
+
+            if [ "$attempt" -eq 3 ]; then
+              echo "Push failed after 3 attempts."
+              exit 1
+            fi
+
+            echo "Push was rejected; rebasing onto origin/main and retrying (attempt $((attempt + 1))/3)."
+            git fetch origin main
+            if ! git rebase origin/main; then
+              git rebase --abort || true
+              echo "Failed to rebase onto origin/main."
+              exit 1
+            fi
+          done
 
   test:
     needs: format
