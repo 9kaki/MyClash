@@ -119,12 +119,18 @@ const embyProviders = [
   { name: 'emby_proxy', source: 'emby-proxy' },
 ];
 
-function scriptEmbyProviders(pathInBundle) {
+function ruleProviderBaseName(text) {
+  if (/\bconst domainRuleProviderBase\s*=/.test(text)) return 'domainRuleProviderBase';
+  if (/\bconst ruleProviderCommonDomain\s*=/.test(text)) return 'ruleProviderCommonDomain';
+  throw new Error('missing domain rule provider base');
+}
+
+function scriptEmbyProviders(pathInBundle, ruleProviderBase) {
   return embyProviders
     .map(({ name, source }) => {
       const lines = [
         `      ${name}: {`,
-        '        ...domainRuleProviderBase,',
+        `        ...${ruleProviderBase},`,
         `        url: 'https://raw.githubusercontent.com/9kaki/emby-rules/main/rules/${source}.mrs',`,
         `        path: './ruleset/${name}.mrs',`,
       ];
@@ -190,7 +196,13 @@ function patchScript(text, { scriptPath, pathInBundle }) {
   }
 
   let block = text.slice(start, end);
-  const providers = scriptEmbyProviders(pathInBundle);
+  const ruleProviderBase = ruleProviderBaseName(text);
+  // 合并后旧定制块可能残留旧常量名，统一改写成当前脚本里的规则集基础常量
+  block = block.replace(
+    /^(\s*)\.\.\.[A-Za-z0-9_$]+,$/gm,
+    (_, indent) => `${indent}...${ruleProviderBase},`,
+  );
+  const providers = scriptEmbyProviders(pathInBundle, ruleProviderBase);
 
   if (!block.includes('      emby_direct:')) {
     const providerMarker = /\n      emby:\s*\{/;
