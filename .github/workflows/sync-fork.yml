@@ -85,7 +85,7 @@ jobs:
               echo '```'
               printf '%s\n' "$2" | tail -n 30
               echo '```'
-            } >> "$GITHUB_STEP_SUMMARY"
+            } | tee /tmp/validate-failure.txt >> "$GITHUB_STEP_SUMMARY"
             exit 1
           }
           run() {
@@ -232,7 +232,7 @@ jobs:
 
             const lastStep = readOr('/tmp/laststep.txt', '未执行到任何业务步骤（Checkout 或 Setup Node 阶段失败）');
             const pushLog = readOr('/tmp/push.log', '');
-            const summary = readOr(process.env.GITHUB_STEP_SUMMARY, '');
+            const summary = readOr('/tmp/validate-failure.txt', '');
             const detail = [
               '上游同步工作流执行失败。',
               '',
