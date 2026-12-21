@@ -11,7 +11,7 @@
 
 > [!IMPORTANT]
 >
-> 使用前先确认内核：在 FlClash 的「设置 → 关于」或「核心状态」处看内核信息。显示 `concord` 用本文的 concord 版本；仍显示 `mihomo` 请继续用 [mihomoScript.js](../Script/mihomoScript.js) / [Script.js](../Script/Script.js)，两套文件不要混用。
+> 使用前先确认内核：在 FlClash 的「设置 → 关于」或「核心状态」处看内核信息。显示 `concord` 用本文的 concord 版本；仍显示 `mihomo` 请继续用 [mihomoScript.js](../Script/mihomoScript.js) / [mihomoScriptLite.js](../Script/mihomoScriptLite.js)，两套文件不要混用。
 
 ---
 
@@ -89,12 +89,12 @@ concord 版本不是新写的配置，而是从 mihomo 版逐项裁剪而来，�
 
 ### 地区智能选择组（Concord 版新增）
 
-concord 版各地区手动选择组内除 `地区-自动选择` 外，还像自动选择一样嵌套了 `地区-智能选择` 组（如 `香港-智能选择`，类型为 `smart`）：
+concord 版各地区手动选择组内默认选中 `地区-智能选择` 组（如 `香港-智能选择`，类型为 `smart`），其后嵌套 `地区-自动选择` 组：
 
-- 脚本：由 `ruleOptionsEnable.生成地区智能选择组` 开关控制（默认开启）；关闭后不生成任何 `-智能选择` 组，仅关闭自动选择时智能选择组仍会嵌套。
-- 配置文件：使用 `group_common_smart` 锚点，各手动选择组的 `proxies` 已列出对应的 `-智能选择` 组。
+- 脚本：由 `ruleOptionsEnable.生成地区智能选择组` 开关控制（默认开启）；关闭后不生成任何 `-智能选择` 组，地区组默认选中回退为 `地区-自动选择`；仅关闭自动选择时智能选择组仍会嵌套。
+- 配置文件：使用 `group_common_smart` 锚点，各手动选择组的 `proxies` 将对应的 `-智能选择` 组置于 `-自动选择` 组之前。
 - 图标：统一化后的 `Icons/svg/Smart.svg`（1024 画布、绿色竖直渐变）。
-- 参数：只使用 Concord 支持的 `url`、`interval`、`timeout`、`max-failed-times`、`empty-fallback`、`tolerance`、`lazy`、`exclude-type`、`policy-priority`；`uselightgbm` / `collectdata` / `sample-rate` / `prefer-asn` 等模型参数会被忽略。
+- 参数：只使用 Concord 支持的 `url`、`interval`、`timeout`、`max-failed-times`、`empty-fallback`、`tolerance`、`lazy`、`exclude-type`；`uselightgbm` / `collectdata` / `sample-rate` / `prefer-asn` 等模型参数会被忽略。
 - 行为：按探测延迟 + 真实流量失败评分，同一站点一小时内粘同一个节点，比 `url-test` 更能避免“测速好但实际超时”；全局「自动选择」组仍保持 `url-test` 不变。
 
 另外，那些只用来挂锚点的容器键（`dns_common`、`rule_providers_common`、`group_common`、`proxies_common`、`group_filter`）已经全部去掉，锚点直接定义在原来的下级键上（如 `chinaDNS: &chinaDNS [...]`）。这些键自身带锚点，Concord 会把它们当作模板键静默丢弃；再多包一层没有锚点的容器，就会每个容器报一条 `unknown_key` 警告，FlClash 会弹出「配置警告」。
@@ -170,7 +170,7 @@ concord -t -c config.yaml
 
 **想回到 mihomo**
 
-把配置里的脚本换回 `mihomoScript.js` / `Script.js`，或导入 `mihomoConfig.yaml` 即可，两套文件互不影响。
+把配置里的脚本换回 `mihomoScript.js` / `mihomoScriptLite.js`，或导入 `mihomoConfig.yaml` 即可，两套文件互不影响。
 
 **规则集 / 图标加载慢**
 
