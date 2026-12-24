@@ -175,7 +175,7 @@ const rateNodeGroupDefinitions = [
   {
     name: lowRateGroupName,
     regex:
-      /^(?!.*(?:剩|期)).*(?:(?<![\d.])0(\.[0-5]|[*×✕✖⨯⨉x倍]))|(?:[*×✕✖⨯⨉x]0)|^(?!.*(?:客户端|软件)).*下载|低倍|免费|实验性|(?<![A-Za-z])free(?![A-Za-z])/i,
+      /^(?!.*(?:剩|期)).*(?:(?<![\d.])0(\.[0-5]|[*×✕✖⨯⨉x倍]))|(?:[*×✕✖⨯⨉x]0(?!\.))|^(?!.*(?:客户端|软件)).*下载|低倍|实验性|(?<![A-Za-z])free(?![A-Za-z])/i,
     icon: `${iconBaseUrl}Available.svg`,
   },
   {
@@ -311,7 +311,7 @@ const smartBaseOption = {
   type: 'smart',
   interval: 600,
   lazy: true,
-  tolerance: 50,
+  tolerance: 30,
   'exclude-type': 'direct',
   icon: `${iconBaseUrl}Smart.svg`,
   hidden: true,
