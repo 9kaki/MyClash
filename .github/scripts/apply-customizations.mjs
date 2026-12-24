@@ -94,8 +94,8 @@ function disableSelectedProxyGroups(text) {
         : null;
     }
 
-    if (disabledGroup && !line.startsWith('#')) {
-      lines[index] = line ? '# ' + line : '#';
+    if (disabledGroup && !line.trimStart().startsWith('#')) {
+      lines[index] = line.trim() ? '  # ' + line.trimStart() : '  #';
     }
   }
 
@@ -107,7 +107,7 @@ function disableSelectedProxyGroups(text) {
       ruleMatch &&
       disabledProxyRules.get(ruleMatch[1]) === ruleMatch[2]
     ) {
-      lines[index] = '# ' + lines[index];
+      lines[index] = '  # ' + lines[index].trimStart();
     }
   }
 
