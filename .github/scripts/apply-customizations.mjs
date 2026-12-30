@@ -125,17 +125,22 @@ function ruleProviderBaseName(text) {
   throw new Error('missing domain rule provider base');
 }
 
+// 规则集 URL 末尾路径需与 path-in-bundle 去掉 geo/ 后保持一致
+function embyRuleProviderUrl(source) {
+  return `https://raw.githubusercontent.com/9kaki/emby-rules/main/geosite/${source}.mrs`;
+}
+
 function scriptEmbyProviders(pathInBundle, ruleProviderBase) {
   return embyProviders
     .map(({ name, source }) => {
       const lines = [
         `      ${name}: {`,
         `        ...${ruleProviderBase},`,
-        `        url: 'https://raw.githubusercontent.com/9kaki/emby-rules/main/rules/${source}.mrs',`,
+        `        url: '${embyRuleProviderUrl(source)}',`,
         `        path: './ruleset/${name}.mrs',`,
       ];
       if (pathInBundle) {
-        lines.push("        'path-in-bundle': 'geo/geosite/category-emby.mrs',");
+        lines.push(`        'path-in-bundle': 'geo/geosite/${source}.mrs',`);
       }
       lines.push('      },');
       return lines.join('\n');
@@ -149,11 +154,11 @@ function configEmbyProviders(pathInBundle) {
       const lines = [
         `  ${name}:`,
         '    <<: *rule_providers_domain',
-        `    url: 'https://raw.githubusercontent.com/9kaki/emby-rules/main/rules/${source}.mrs'`,
+        `    url: '${embyRuleProviderUrl(source)}'`,
         `    path: './ruleset/${name}.mrs'`,
       ];
       if (pathInBundle) {
-        lines.push("    path-in-bundle: 'geo/geosite/category-emby.mrs'");
+        lines.push(`    path-in-bundle: 'geo/geosite/${source}.mrs'`);
       }
       return lines.join('\n');
     })
@@ -203,21 +208,20 @@ function patchScript(text, { scriptPath, pathInBundle }) {
     /^(\s*)\.\.\.[A-Za-z0-9_$]+,$/gm,
     (_, indent) => `${indent}...${ruleProviderBase},`,
   );
-  const providers = scriptEmbyProviders(pathInBundle, ruleProviderBase);
 
-  if (!block.includes('      emby_direct:')) {
-    const providerMarker = /\n      emby:\s*\{/;
-    if (!providerMarker.test(block)) {
-      throw new Error('missing base Emby provider in ' + scriptPath);
-    }
-    block = block.replace(providerMarker, (match) => '\n' + providers + match);
+  // 合并可能保留旧定制块（旧 URL / path-in-bundle），统一移除后重新生成
+  block = block.replace(
+    /^[ \t]*emby_(?:direct|proxy):\s*\{[\s\S]*?\n[ \t]*\},[ \t]*\n/gm,
+    '',
+  );
+  const providerMarker = /\n      emby:\s*\{/;
+  if (!providerMarker.test(block)) {
+    throw new Error('missing base Emby provider in ' + scriptPath);
   }
+  const providers = scriptEmbyProviders(pathInBundle, ruleProviderBase);
+  block = block.replace(providerMarker, (match) => '\n' + providers + match);
 
-  function addRule(rule) {
-    const quoted = "'" + rule + "'";
-    if (block.includes(quoted)) {
-      return;
-    }
+  function updateRules(transform) {
     const rulesMatch = /rules: \[([\s\S]*?)\]/.exec(block);
     if (!rulesMatch) {
       throw new Error('missing Emby rules array in ' + scriptPath);
@@ -225,33 +229,51 @@ function patchScript(text, { scriptPath, pathInBundle }) {
     const items = (rulesMatch[1].match(/'[^']*'/g) || []).map((item) =>
       item.trim(),
     );
-    const anchorIndex = items.indexOf("'RULE-SET,emby,Emby'");
-    items.splice(anchorIndex < 0 ? items.length : anchorIndex, 0, quoted);
-    block = block.replace(rulesMatch[0], 'rules: [' + items.join(', ') + ']');
+    const next = transform(items);
+    if (next === items) {
+      return;
+    }
+    block = block.replace(rulesMatch[0], 'rules: [' + next.join(', ') + ']');
+  }
+
+  // 上游新增的 Emby 进程规则会绕过域名直连/代理分流；rules 已内联为单行数组，无法逐项注释，直接移除
+  updateRules((items) => {
+    const filtered = items.filter(
+      (item) => !/^'PROCESS-NAME,[^']+,Emby'$/.test(item),
+    );
+    return filtered.length === items.length ? items : filtered;
+  });
+
+  function addRule(rule) {
+    const quoted = "'" + rule + "'";
+    updateRules((items) => {
+      if (items.includes(quoted)) {
+        return items;
+      }
+      const anchorIndex = items.indexOf("'RULE-SET,emby,Emby'");
+      const next = items.slice();
+      next.splice(anchorIndex < 0 ? next.length : anchorIndex, 0, quoted);
+      return next;
+    });
   }
 
   addRule('RULE-SET,emby_direct,直连');
   addRule('RULE-SET,emby_proxy,Emby');
 
-  block = block.replace(
-    /^(\s*)(['"]PROCESS-NAME,[^'\r\n]+,Emby['"],)$/gm,
-    (_, indent, body) => indent + '//' + body,
-  );
-
   return text.slice(0, start) + block + text.slice(end);
 }
 
 function patchConfig(text, { configPath, pathInBundle }) {
-  const providers = configEmbyProviders(pathInBundle);
+  // 合并可能保留旧定制块（旧 URL / path-in-bundle），统一移除后重新生成
+  text = text.replace(/^  emby_(?:direct|proxy):\n(?:    .*\n)+/gm, '');
 
-  if (!text.includes('  emby_direct:')) {
-    const marker = '\n  emby:\n';
-    const index = text.indexOf(marker);
-    if (index < 0) {
-      throw new Error('missing base Emby provider in ' + configPath);
-    }
-    text = text.slice(0, index + 1) + providers + '\n' + text.slice(index + 1);
+  const providers = configEmbyProviders(pathInBundle);
+  const marker = '\n  emby:\n';
+  const index = text.indexOf(marker);
+  if (index < 0) {
+    throw new Error('missing base Emby provider in ' + configPath);
   }
+  text = text.slice(0, index + 1) + providers + '\n' + text.slice(index + 1);
 
   function addRule(rule) {
     const line = '  - ' + rule + '\n';
@@ -259,11 +281,11 @@ function patchConfig(text, { configPath, pathInBundle }) {
       return;
     }
     const anchor = '  - RULE-SET,emby,Emby\n';
-    const index = text.indexOf(anchor);
-    if (index < 0) {
+    const anchorIndex = text.indexOf(anchor);
+    if (anchorIndex < 0) {
       throw new Error('missing Emby rule anchor in ' + configPath);
     }
-    text = text.slice(0, index) + line + text.slice(index);
+    text = text.slice(0, anchorIndex) + line + text.slice(anchorIndex);
   }
 
   addRule('RULE-SET,emby_direct,直连');
