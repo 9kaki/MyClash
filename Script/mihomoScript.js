@@ -34,9 +34,9 @@ const ruleOptionsEnable = {
   TikTok: true, // TikTok视频平台
   Twitter: true, // Twitter社交平台
   Meta: true, // Meta服务
-  Netflix: true, // Netflix视频平台
+  Netflix: false, // Netflix视频平台
   Emby: true, // Emby媒体服务
-  Spotify: true, // Spotify音乐服务
+  Spotify: false, // Spotify音乐服务
   Cloudflare: false, // Cloudflare服务
   Reddit: false, // Reddit论坛
   Line: false, // Line通讯软件
@@ -697,15 +697,15 @@ const functionalGroupConfigs = [
     providers: {
       emby_direct: {
         ...domainRuleProviderBase,
-        url: 'https://raw.githubusercontent.com/9kaki/emby-rules/main/rules/emby-direct.mrs',
+        url: 'https://raw.githubusercontent.com/9kaki/emby-rules/main/geosite/emby-direct.mrs',
         path: './ruleset/emby_direct.mrs',
-        'path-in-bundle': 'geo/geosite/category-emby.mrs',
+        'path-in-bundle': 'geo/geosite/emby-direct.mrs',
       },
       emby_proxy: {
         ...domainRuleProviderBase,
-        url: 'https://raw.githubusercontent.com/9kaki/emby-rules/main/rules/emby-proxy.mrs',
+        url: 'https://raw.githubusercontent.com/9kaki/emby-rules/main/geosite/emby-proxy.mrs',
         path: './ruleset/emby_proxy.mrs',
-        'path-in-bundle': 'geo/geosite/category-emby.mrs',
+        'path-in-bundle': 'geo/geosite/emby-proxy.mrs',
       },
       emby: {
         ...domainRuleProviderBase,
@@ -715,19 +715,7 @@ const functionalGroupConfigs = [
       },
     },
     icon: `${iconBaseUrl}Emby.svg`,
-    rules: [
-      'PROCESS-NAME,com.mountains.hills,Emby',
-      'PROCESS-NAME,com.hamhub.app,Emby',
-      'PROCESS-NAME,com.oumi.utility.media.hub,Emby',
-      'PROCESS-NAME,com.feifeiduck.capyplayer,Emby',
-      'PROCESS-NAME,com.attempt.afusekt,Emby',
-      'PROCESS-NAME,com.hush.yamby,Emby',
-      'PROCESS-NAME,com.railux.mobile,Emby',
-      'PROCESS-NAME,com.yumilo.player,Emby',
-      'PROCESS-NAME,HillsLite.exe,Emby',
-      'PROCESS-NAME,HillsPlayer.exe,Emby',
-      'RULE-SET,emby,Emby',
-    ],
+    rules: ['RULE-SET,emby_direct,直连', 'RULE-SET,emby_proxy,Emby', 'RULE-SET,emby,Emby'],
   },
   {
     name: 'Spotify',

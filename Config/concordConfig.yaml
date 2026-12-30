@@ -256,11 +256,11 @@ rule-providers:
     path: './ruleset/netflix_ip.mrs'
   emby_direct:
     <<: *rule_providers_domain
-    url: 'https://raw.githubusercontent.com/9kaki/emby-rules/main/rules/emby-direct.mrs'
+    url: 'https://raw.githubusercontent.com/9kaki/emby-rules/main/geosite/emby-direct.mrs'
     path: './ruleset/emby_direct.mrs'
   emby_proxy:
     <<: *rule_providers_domain
-    url: 'https://raw.githubusercontent.com/9kaki/emby-rules/main/rules/emby-proxy.mrs'
+    url: 'https://raw.githubusercontent.com/9kaki/emby-rules/main/geosite/emby-proxy.mrs'
     path: './ruleset/emby_proxy.mrs'
   emby:
     <<: *rule_providers_domain
@@ -467,18 +467,18 @@ proxy-groups:
     <<: [*group_common_select, *proxies_default]
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Meta.svg'
 
-  - name: 'Netflix'
-    <<: [*group_common_select, *proxies_default]
-    icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Netflix.svg'
-
+  # - name: 'Netflix'
+  # <<: [*group_common_select, *proxies_default]
+  # icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Netflix.svg'
+  #
   - name: 'Emby'
     <<: [*group_common_select, *proxies_direct]
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Emby.svg'
 
-  - name: 'Spotify'
-    <<: [*group_common_select, *proxies_direct]
-    icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Spotify.svg'
-
+  # - name: 'Spotify'
+  # <<: [*group_common_select, *proxies_direct]
+  # icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/Spotify.svg'
+  #
   - name: 'AdBlock'
     <<: [*group_common_select, *proxies_reject]
     icon: 'https://fastly.jsdelivr.net/gh/AIsouler/MyClash@main/Icons/svg/AdBlock.svg'
@@ -604,19 +604,21 @@ rules:
   - RULE-SET,tiktok,TikTok
   - RULE-SET,twitter,Twitter
   - RULE-SET,meta,Meta
-  - RULE-SET,netflix,Netflix
-  - PROCESS-NAME,com.mountains.hills,Emby
-  - PROCESS-NAME,com.hamhub.app,Emby
-  - PROCESS-NAME,com.oumi.utility.media.hub,Emby
-  - PROCESS-NAME,com.feifeiduck.capyplayer,Emby
-  - PROCESS-NAME,com.attempt.afusekt,Emby
-  - PROCESS-NAME,com.hush.yamby,Emby
-  - PROCESS-NAME,com.railux.mobile,Emby
-  - PROCESS-NAME,com.yumilo.player,Emby
-  - PROCESS-NAME,HillsLite.exe,Emby
-  - PROCESS-NAME,HillsPlayer.exe,Emby
+  # - RULE-SET,netflix,Netflix
+  # - PROCESS-NAME,com.mountains.hills,Emby
+  # - PROCESS-NAME,com.hamhub.app,Emby
+  # - PROCESS-NAME,com.oumi.utility.media.hub,Emby
+  # - PROCESS-NAME,com.feifeiduck.capyplayer,Emby
+  # - PROCESS-NAME,com.attempt.afusekt,Emby
+  # - PROCESS-NAME,com.hush.yamby,Emby
+  # - PROCESS-NAME,com.railux.mobile,Emby
+  # - PROCESS-NAME,com.yumilo.player,Emby
+  # - PROCESS-NAME,HillsLite.exe,Emby
+  # - PROCESS-NAME,HillsPlayer.exe,Emby
+  - RULE-SET,emby_direct,直连
+  - RULE-SET,emby_proxy,Emby
   - RULE-SET,emby,Emby
-  - RULE-SET,spotify,Spotify
+  # - RULE-SET,spotify,Spotify
   - RULE-SET,geolocation-!cn,默认代理
 
   # IP规则（直连）
