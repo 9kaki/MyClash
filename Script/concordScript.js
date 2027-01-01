@@ -490,17 +490,21 @@ const functionalGroupConfigs = [
     remoteFile: 'category-emby',
     icon: 'Emby',
     direct: true,
+    providers: {
+      emby_direct: {
+        ...domainRuleProviderBase,
+        url: 'https://raw.githubusercontent.com/9kaki/emby-rules/main/geosite/emby-direct.mrs',
+        path: './ruleset/emby_direct.mrs',
+      },
+      emby_proxy: {
+        ...domainRuleProviderBase,
+        url: 'https://raw.githubusercontent.com/9kaki/emby-rules/main/geosite/emby-proxy.mrs',
+        path: './ruleset/emby_proxy.mrs',
+      },
+    },
     rules: [
-      'PROCESS-NAME,com.mountains.hills,Emby',
-      'PROCESS-NAME,com.hamhub.app,Emby',
-      'PROCESS-NAME,com.oumi.utility.media.hub,Emby',
-      'PROCESS-NAME,com.feifeiduck.capyplayer,Emby',
-      'PROCESS-NAME,com.attempt.afusekt,Emby',
-      'PROCESS-NAME,com.hush.yamby,Emby',
-      'PROCESS-NAME,com.railux.mobile,Emby',
-      'PROCESS-NAME,com.yumilo.player,Emby',
-      'PROCESS-NAME,HillsLite.exe,Emby',
-      'PROCESS-NAME,HillsPlayer.exe,Emby',
+      'RULE-SET,emby_direct,直连',
+      'RULE-SET,emby_proxy,Emby',
     ],
   }),
   createFunctionalGroupConfig('Spotify', {
