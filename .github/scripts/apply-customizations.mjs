@@ -191,6 +191,62 @@ function patchScript(text, { scriptPath, pathInBundle }) {
     text = text.replace(option, (_, prefix, suffix) => prefix + value + suffix);
   }
 
+  const ruleProviderBase = ruleProviderBaseName(text);
+
+  // 上游 cb0c17b 起分流组改为工厂函数 createFunctionalGroupConfig('Emby', {...})，
+  // 旧格式是原生对象 { name: 'Emby', providers: {...}, rules: [...] }，两种都处理。
+  const factoryMarker = "  createFunctionalGroupConfig('Emby', {";
+  const factoryStart = text.indexOf(factoryMarker);
+  if (factoryStart >= 0) {
+    const factoryEnd = text.indexOf('\n  }),', factoryStart);
+    if (factoryEnd < 0) {
+      throw new Error('cannot locate the end of the Emby service in ' + scriptPath);
+    }
+    let block = text.slice(factoryStart, factoryEnd);
+
+    // 合并/重跑可能残留旧定制，先移除再重新生成，保证幂等
+    block = block.replace(
+      /^    providers: \{[\s\S]*?^    \},\n/m,
+      '',
+    );
+    block = block.replace(
+      /^\s*'RULE-SET,emby_(?:direct|proxy),[^']*',\n/gm,
+      '',
+    );
+    // 上游的 Emby 进程规则会绕过域名直连/代理分流，直接移除
+    block = block.replace(/^\s*'PROCESS-NAME,[^']+,Emby',\n/gm, '');
+
+    const providers = embyProviders
+      .map(({ name, source }) => {
+        const lines = [
+          `      ${name}: {`,
+          `        ...${ruleProviderBase},`,
+          `        url: '${embyRuleProviderUrl(source)}',`,
+          `        path: './ruleset/${name}.mrs',`,
+        ];
+        if (pathInBundle) {
+          lines.push(`        'path-in-bundle': 'geo/geosite/${source}.mrs',`);
+        }
+        lines.push('      },');
+        return lines.join('\n');
+      })
+      .join('\n');
+    const providersBlock = '    providers: {\n' + providers + '\n    },\n';
+
+    if (!/^    rules: \[$/m.test(block)) {
+      throw new Error('missing Emby rules array in ' + scriptPath);
+    }
+    block = block.replace(
+      /^    rules: \[$/m,
+      providersBlock +
+        '    rules: [\n' +
+        "      'RULE-SET,emby_direct,直连',\n" +
+        "      'RULE-SET,emby_proxy,Emby',",
+    );
+
+    return text.slice(0, factoryStart) + block + text.slice(factoryEnd);
+  }
+
   const marker = "    name: 'Emby',";
   const start = text.indexOf(marker);
   if (start < 0) {
@@ -202,64 +258,6 @@ function patchScript(text, { scriptPath, pathInBundle }) {
   }
 
   let block = text.slice(start, end);
-  const ruleProviderBase = ruleProviderBaseName(text);
-  // 合并后旧定制块可能残留旧常量名，统一改写成当前脚本里的规则集基础常量
-  block = block.replace(
-    /^(\s*)\.\.\.[A-Za-z0-9_$]+,$/gm,
-    (_, indent) => `${indent}...${ruleProviderBase},`,
-  );
-
-  // 合并可能保留旧定制块（旧 URL / path-in-bundle），统一移除后重新生成
-  block = block.replace(
-    /^[ \t]*emby_(?:direct|proxy):\s*\{[\s\S]*?\n[ \t]*\},[ \t]*\n/gm,
-    '',
-  );
-  const providerMarker = /\n      emby:\s*\{/;
-  if (!providerMarker.test(block)) {
-    throw new Error('missing base Emby provider in ' + scriptPath);
-  }
-  const providers = scriptEmbyProviders(pathInBundle, ruleProviderBase);
-  block = block.replace(providerMarker, (match) => '\n' + providers + match);
-
-  function updateRules(transform) {
-    const rulesMatch = /rules: \[([\s\S]*?)\]/.exec(block);
-    if (!rulesMatch) {
-      throw new Error('missing Emby rules array in ' + scriptPath);
-    }
-    const items = (rulesMatch[1].match(/'[^']*'/g) || []).map((item) =>
-      item.trim(),
-    );
-    const next = transform(items);
-    if (next === items) {
-      return;
-    }
-    block = block.replace(rulesMatch[0], 'rules: [' + next.join(', ') + ']');
-  }
-
-  // 上游新增的 Emby 进程规则会绕过域名直连/代理分流；rules 已内联为单行数组，无法逐项注释，直接移除
-  updateRules((items) => {
-    const filtered = items.filter(
-      (item) => !/^'PROCESS-NAME,[^']+,Emby'$/.test(item),
-    );
-    return filtered.length === items.length ? items : filtered;
-  });
-
-  function addRule(rule) {
-    const quoted = "'" + rule + "'";
-    updateRules((items) => {
-      if (items.includes(quoted)) {
-        return items;
-      }
-      const anchorIndex = items.indexOf("'RULE-SET,emby,Emby'");
-      const next = items.slice();
-      next.splice(anchorIndex < 0 ? next.length : anchorIndex, 0, quoted);
-      return next;
-    });
-  }
-
-  addRule('RULE-SET,emby_direct,直连');
-  addRule('RULE-SET,emby_proxy,Emby');
-
   return text.slice(0, start) + block + text.slice(end);
 }
 
@@ -301,6 +299,23 @@ function patchConfig(text, { configPath, pathInBundle }) {
   return text;
 }
 
+// 定制移除了 Emby 进程规则（会绕过 emby_direct/emby_proxy 域名分流），
+// 上游规则顺序测试断言进程规则存在，改为断言定制规则排在默认规则集之前。
+// 测试文件改动不会被同步工作流提交，只在当次 Validate 生效，下次同步重新打上。
+function patchTest(text) {
+  const old =
+    "      h.assert(embyProcess !== -1 && embyProcess < embyRuleSet, 'Emby 进程规则应排在规则集规则之前');";
+  if (!text.includes(old)) {
+    if (text.includes('emby_direct 规则应排在规则集规则之前')) return text;
+    throw new Error('missing Emby process rule assertion in Test/suites/integration.js');
+  }
+  return text.replace(
+    old,
+    "      const embyDirect = out.rules.indexOf('RULE-SET,emby_direct,直连');\n" +
+      "      h.assert(embyDirect !== -1 && embyDirect < embyRuleSet, 'emby_direct 规则应排在规则集规则之前');",
+  );
+}
+
 const targets = [
   {
     scriptPath: 'Script/mihomoScript.js',
@@ -315,6 +330,7 @@ const targets = [
 ];
 
 let changed = false;
+changed = applyPatch('Test/suites/integration.js', patchTest, {}) || changed;
 for (const target of targets) {
   const scriptChanged = applyPatch(target.scriptPath, patchScript, target);
   const configChanged = applyPatch(target.configPath, patchConfig, target);
